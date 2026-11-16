@@ -3,6 +3,7 @@ from io import BytesIO
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml.ns import qn
 from docx.shared import Inches, Mm
 
 from modules.report_individual import (
@@ -70,6 +71,12 @@ class IndividualReportTests(unittest.TestCase):
             WD_ALIGN_PARAGRAPH.JUSTIFY
         )
         self.assertFalse(document.tables[0].autofit)
+        for table in document.tables:
+            for row in table.rows:
+                for cell in row.cells:
+                    shading = cell._tc.get_or_add_tcPr().find(qn("w:shd"))
+                    self.assertIsNotNone(shading)
+                    self.assertEqual(shading.get(qn("w:fill")), "FFFFFF")
 
         self.assertIn("Skor Kesiapan Target 30 Juz", paragraphs)
         self.assertEqual(len(document.inline_shapes), 3)

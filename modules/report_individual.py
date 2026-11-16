@@ -26,9 +26,7 @@ from modules.survey_questions import (
 
 RADAR_MINIMUM_THRESHOLD = 70
 REPORT_BLUE = "315F91"
-REPORT_LIGHT_BLUE = "EAF1F8"
 REPORT_RULE_BLUE = "A8BED8"
-REPORT_CONTENT_WIDTH = 7.0
 
 
 def get_col(row, keys, default=0.0):
@@ -338,6 +336,17 @@ def _style_report_table(table, column_widths, has_header=True, label_column=Fals
         table._tbl.tblPr.append(layout)
     layout.set(qn("w:type"), "fixed")
 
+    table_look = table._tbl.tblPr.first_child_found_in("w:tblLook")
+    if table_look is None:
+        table_look = OxmlElement("w:tblLook")
+        table._tbl.tblPr.append(table_look)
+    table_look.set(qn("w:firstRow"), "1" if has_header else "0")
+    table_look.set(qn("w:lastRow"), "0")
+    table_look.set(qn("w:firstColumn"), "0")
+    table_look.set(qn("w:lastColumn"), "0")
+    table_look.set(qn("w:noHBand"), "1")
+    table_look.set(qn("w:noVBand"), "1")
+
     borders = table._tbl.tblPr.first_child_found_in("w:tblBorders")
     if borders is None:
         borders = OxmlElement("w:tblBorders")
@@ -400,10 +409,13 @@ def _style_report_table(table, column_widths, has_header=True, label_column=Fals
                         run.bold = True
                         run.font.color.rgb = RGBColor.from_string(REPORT_BLUE)
 
-            if has_header and row_index == 0:
+            shading = cell_properties.find(qn("w:shd"))
+            if shading is None:
                 shading = OxmlElement("w:shd")
-                shading.set(qn("w:fill"), REPORT_LIGHT_BLUE)
                 cell_properties.append(shading)
+            shading.set(qn("w:val"), "clear")
+            shading.set(qn("w:color"), "auto")
+            shading.set(qn("w:fill"), "FFFFFF")
 
 
 def _style_report_document(document):
