@@ -4,6 +4,7 @@ Semua perubahan penting pada proyek ini akan didokumentasikan dalam file ini.
 
 ## [Unreleased]
 ### Diubah
+- Laporan individual DOCX kini menyertakan teks pertanyaan dan jawaban peserta per butir untuk bahan wawancara, termasuk jawaban kuesioner dan tes memori; jawaban sensitif diberi catatan kerahasiaan dan bukan diagnosis.
 - Menambahkan garis putus-putus batas minimal referensi 70/100 pada radar dashboard dan laporan; garis ini bukan ambang kelulusan.
 - Tes kosakata Arab kini meminta arti saja sesuai urutan soal; pilihan jawaban nukilan Al-Baqarah diperbesar untuk keterbacaan.
 - Menghapus keputusan otomatis lolos/tidak lolos; skor kesiapan santri baru kini berupa indeks berbobot 0-100 dan bukan probabilitas keberhasilan.

@@ -19,6 +19,10 @@ class IndividualReportTests(unittest.TestCase):
             "jenis_kelamin": "Perempuan",
             "jenis_santri": kind,
             "memori_jawaban": "Alquran masjid hafalan",
+            "memory_arabic_answer": "buku\npena\ncahaya\npintu\nair\nrumah\nmasjid\nalquran",
+            "memory_ayah_answer": "إِنَّ اللَّهَ مَعَ الصَّابِرِينَ",
+            "memory_color_answer": "Merah, Biru, Hijau",
+            "memory_sound_answer": ["Pendek", "Sedang", "Panjang", "Pendek"],
             "motivasi": "Ingin terus belajar",
             "harapan_belajar": "Menambah hafalan"
         }
@@ -62,6 +66,19 @@ class IndividualReportTests(unittest.TestCase):
         self.assertEqual(radar.data[1].marker.size, 8)
         self.assertEqual(set(radar.data[1].r), {RADAR_MINIMUM_THRESHOLD})
         self.assertTrue(any("batas minimal referensi" in paragraph for paragraph in paragraphs))
+        self.assertIn("Jawaban per Butir Kuesioner dan Tes Memori", paragraphs)
+        report_cells = " ".join(
+            cell.text
+            for table in document.tables
+            for row in table.rows
+            for cell in row.cells
+        )
+        self.assertIn("Kadang-kadang", report_cells)
+        self.assertIn("Setuju", report_cells)
+        self.assertIn("Tidak Pernah", report_cells)
+        self.assertIn("Saya merasa masa depan saya", report_cells)
+        self.assertIn("Alquran masjid hafalan", report_cells)
+        self.assertIn("Merah, Biru, Hijau", report_cells)
 
     def test_current_student_report_includes_progress_and_extra_chart(self):
         content = build_individual_docx(self.scored_answers("santri_aktif"))

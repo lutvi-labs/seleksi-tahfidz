@@ -9,6 +9,18 @@ from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Inches, Pt, RGBColor
 
+from modules.memory_tests import ARABIC_MEMORY_WORDS
+from modules.survey_questions import (
+    DASS_OPTIONS,
+    DASS_QUESTIONS,
+    GRIT_OPTIONS,
+    GRIT_QUESTIONS,
+    RB_OPTIONS,
+    RB_QUESTIONS,
+    RESILIENCE_OPTIONS,
+    RESILIENCE_QUESTIONS,
+)
+
 RADAR_MINIMUM_THRESHOLD = 70
 
 
@@ -201,6 +213,82 @@ def _add_ai_text(document, text):
             document.add_paragraph(line.replace("**", "").replace("__", ""))
 
 
+def _saved_response(row, key):
+    value = row.get(key) if isinstance(row, dict) else None
+    if value is None:
+        return "Tidak tercatat"
+    if isinstance(value, (list, tuple)):
+        return " → ".join(str(item) for item in value) if value else "Tidak diisi"
+    if pd.isna(value):
+        return "Tidak tercatat"
+    if isinstance(value, str):
+        return value.strip() or "Tidak diisi"
+    return str(value)
+
+
+def _choice_response(row, key, options):
+    value = row.get(key) if isinstance(row, dict) else None
+    if value is None or (not isinstance(value, (list, tuple)) and pd.isna(value)):
+        return "Tidak tercatat"
+    try:
+        numeric_value = int(float(value))
+    except (TypeError, ValueError):
+        return str(value)
+    return next(
+        (label for label, score in options.items() if score == numeric_value),
+        str(value)
+    )
+
+
+def _add_questionnaire_responses(document, row):
+    document.add_heading("Jawaban per Butir Kuesioner dan Tes Memori", level=1)
+    document.add_paragraph(
+        "Bagian ini merangkum respons yang diberikan peserta untuk membantu persiapan wawancara. "
+        "Jawaban psikologis dan perilaku bersifat sensitif, hanya untuk panitia berwenang, dan "
+        "bukan diagnosis atau dasar keputusan otomatis."
+    )
+
+    questionnaires = [
+        ("DASS-21 — Perasaan dalam 1 minggu terakhir", DASS_QUESTIONS, DASS_OPTIONS),
+        ("Grit-8 — Ketekunan", GRIT_QUESTIONS, GRIT_OPTIONS),
+        ("CR-25 — Resiliensi", RESILIENCE_QUESTIONS, RESILIENCE_OPTIONS),
+        ("RB-5 — Respons perilaku", RB_QUESTIONS, RB_OPTIONS),
+    ]
+    for title, questions, options in questionnaires:
+        document.add_heading(title, level=2)
+        table = document.add_table(rows=1, cols=2)
+        table.style = "Light Shading Accent 1"
+        table.rows[0].cells[0].text = "Pertanyaan"
+        table.rows[0].cells[1].text = "Jawaban peserta"
+        for key, question in questions.items():
+            cells = table.add_row().cells
+            cells[0].text = question
+            cells[1].text = _choice_response(row, key, options)
+
+    memory_rows = [
+        ("Tes memori kata (MV-10)", _saved_response(row, "memori_jawaban")),
+        (
+            f"Arti kosakata Arab (urutan soal: {'; '.join(ARABIC_MEMORY_WORDS)})",
+            _saved_response(row, "memory_arabic_answer")
+        ),
+        (
+            "Susunan kata nukilan Al-Baqarah 2:153",
+            _saved_response(row, "memory_ayah_answer")
+        ),
+        ("Urutan warna benda, dari kiri ke kanan", _saved_response(row, "memory_color_answer")),
+        ("Urutan bunyi yang dipilih", _saved_response(row, "memory_sound_answer")),
+    ]
+    document.add_heading("Tes Memori", level=2)
+    memory_table = document.add_table(rows=1, cols=2)
+    memory_table.style = "Light Shading Accent 1"
+    memory_table.rows[0].cells[0].text = "Pertanyaan / tugas"
+    memory_table.rows[0].cells[1].text = "Jawaban peserta"
+    for prompt, answer in memory_rows:
+        cells = memory_table.add_row().cells
+        cells[0].text = prompt
+        cells[1].text = answer
+
+
 def build_individual_docx(row, ai_text=""):
     document = Document()
     styles = document.styles
@@ -309,6 +397,8 @@ def build_individual_docx(row, ai_text=""):
         document.add_heading("Motivasi dan Harapan", level=1)
         document.add_paragraph(f"Motivasi: {get_col(row, ['motivasi'], '-')}")
         document.add_paragraph(f"Harapan belajar: {get_col(row, ['harapan_belajar'], '-')}")
+
+    _add_questionnaire_responses(document, row)
 
     document.add_heading("Catatan Interpretasi", level=1)
     document.add_paragraph(

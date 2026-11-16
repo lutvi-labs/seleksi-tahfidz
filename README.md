@@ -21,7 +21,7 @@ Sistem informasi berbasis web untuk asesmen calon dan santri aktif tahfidz Al-Qu
 * **Real-time Analytics:** Ringkasan peserta, skor kesiapan santri baru, dan progres santri aktif.
 * **Laporan Individual Komprehensif:** 
   * Radar chart profil asesmen dan grafik skor tes.
-  * Laporan DOCX yang dapat diedit, termasuk visualisasi dan rekomendasi pendampingan.
+  * Laporan DOCX yang dapat diedit, termasuk visualisasi, jawaban per butir untuk bahan wawancara, dan rekomendasi pendampingan. Respons sensitif ditandai sebagai rahasia untuk panitia berwenang.
 * **Analisis AI (Google Gemini):** Generate narasi psikologis dan rekomendasi pendampingan personal secara otomatis.
 * **JASP-Style Statistics:** Matriks korelasi Pearson dan statistik deskriptif menggunakan `pingouin`.
 * **Fitur Simulasi & Upload:** Generate data fiktif untuk uji coba atau upload data via CSV.
