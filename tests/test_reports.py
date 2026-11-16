@@ -2,6 +2,8 @@ import unittest
 from io import BytesIO
 
 from docx import Document
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.shared import Inches, Mm
 
 from modules.report_individual import (
     RADAR_MINIMUM_THRESHOLD,
@@ -56,6 +58,19 @@ class IndividualReportTests(unittest.TestCase):
         document = Document(BytesIO(content))
         paragraphs = [paragraph.text for paragraph in document.paragraphs]
 
+        section = document.sections[0]
+        self.assertAlmostEqual(section.page_width / Mm(1), 210, places=1)
+        self.assertAlmostEqual(section.page_height / Mm(1), 297, places=1)
+        self.assertEqual(section.top_margin, Inches(0.75))
+        self.assertEqual(section.bottom_margin, Inches(0.5))
+        self.assertEqual(section.left_margin, Inches(0.75))
+        self.assertEqual(section.right_margin, Inches(0.5))
+        self.assertEqual(
+            document.styles["Normal"].paragraph_format.alignment,
+            WD_ALIGN_PARAGRAPH.JUSTIFY
+        )
+        self.assertFalse(document.tables[0].autofit)
+
         self.assertIn("Skor Kesiapan Target 30 Juz", paragraphs)
         self.assertEqual(len(document.inline_shapes), 3)
         self.assertTrue(any("bukan probabilitas" in paragraph for paragraph in paragraphs))
@@ -79,6 +94,15 @@ class IndividualReportTests(unittest.TestCase):
         self.assertIn("Saya merasa masa depan saya", report_cells)
         self.assertIn("Alquran masjid hafalan", report_cells)
         self.assertIn("Merah, Biru, Hijau", report_cells)
+        self.assertIn("Maksud Tes dan Panduan Membaca Skor", paragraphs)
+        self.assertIn("DASS-21 (Depresi, Kecemasan, Stres)", report_cells)
+        self.assertIn("Grit-8 (Ketekunan)", report_cells)
+        self.assertIn("CR-25 (Resiliensi)", report_cells)
+        self.assertIn("RB-5 (Respons perilaku)", report_cells)
+        self.assertIn("Kategori skor santri: Depresi Sedang, Kecemasan Sedang, Stres Normal", report_cells)
+        self.assertIn("Kategori skor santri: Sedang", report_cells)
+        self.assertIn("Kategori skor santri: Tinggi", report_cells)
+        self.assertIn("bukan tingkat keparahan, diagnosis", report_cells)
 
     def test_current_student_report_includes_progress_and_extra_chart(self):
         content = build_individual_docx(self.scored_answers("santri_aktif"))

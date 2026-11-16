@@ -7,7 +7,10 @@ import plotly.graph_objects as go
 import streamlit as st
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Inches, Pt, RGBColor
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Mm, Pt, RGBColor
 
 from modules.memory_tests import ARABIC_MEMORY_WORDS
 from modules.survey_questions import (
@@ -22,6 +25,10 @@ from modules.survey_questions import (
 )
 
 RADAR_MINIMUM_THRESHOLD = 70
+REPORT_BLUE = "315F91"
+REPORT_LIGHT_BLUE = "EAF1F8"
+REPORT_RULE_BLUE = "A8BED8"
+REPORT_CONTENT_WIDTH = 7.0
 
 
 def get_col(row, keys, default=0.0):
@@ -240,6 +247,204 @@ def _choice_response(row, key, options):
     )
 
 
+def _score_rows(row):
+    return [
+        ("DASS-21 Depresi", get_col(row, ["DASS_Depresi"], 0.0), "0-42", get_col(row, ["DASS_Kategori_Depresi"], "-")),
+        ("DASS-21 Kecemasan", get_col(row, ["DASS_Anxiety"], 0.0), "0-42", get_col(row, ["DASS_Kategori_Anxiety"], "-")),
+        ("DASS-21 Stres", get_col(row, ["DASS_Stress"], 0.0), "0-42", get_col(row, ["DASS_Kategori_Stress"], "-")),
+        ("Grit-8", get_col(row, ["Grit_Score"], 0.0), "1-5", get_col(row, ["Grit_Kategori"], "-")),
+        ("Resiliensi (CR-25)", get_col(row, ["CDRISC_Score"], 0.0), "0-100", get_col(row, ["CDRISC_Kategori"], "-")),
+        ("Tes memori kata", get_col(row, ["Memori_Score"], 0.0), "0-10 kata", "-"),
+        ("Arti kosakata Arab (eksploratif)", get_col(row, ["Memori_Arab_Score"], 0), "0-8 arti", "-"),
+        ("Urutan potongan Al-Baqarah (eksploratif)", get_col(row, ["Memori_Ayat_Score"], 0), "0-1 benar", "-"),
+        ("Urutan warna benda (eksploratif)", get_col(row, ["Memori_Warna_Score"], 0), "0-5 posisi", "-"),
+        ("Urutan bunyi (eksploratif)", get_col(row, ["Memori_Suara_Score"], 0), "0-4 posisi", "-"),
+        ("Indikator respons perilaku (RB-5)", get_col(row, ["RB_Score"], 0.0), "0-5 respons", "-")
+    ]
+
+
+def _assessment_guidance(row):
+    categories = {
+        "Depresi": get_col(row, ["DASS_Kategori_Depresi"], "Tidak tersedia"),
+        "Kecemasan": get_col(row, ["DASS_Kategori_Anxiety"], "Tidak tersedia"),
+        "Stres": get_col(row, ["DASS_Kategori_Stress"], "Tidak tersedia"),
+    }
+    grit_category = get_col(row, ["Grit_Kategori"], "Tidak tersedia")
+    resilience_category = get_col(row, ["CDRISC_Kategori"], "Tidak tersedia")
+    return [
+        (
+            "DASS-21 (Depresi, Kecemasan, Stres)",
+            "Menggambarkan frekuensi pengalaman perasaan terkait depresi, kecemasan, dan stres selama satu minggu terakhir. Tujuannya sebagai bahan mengenali kebutuhan dukungan, bukan untuk mendiagnosis.",
+            (
+                "Setiap dimensi terdiri dari 7 butir. Skor dihitung pada rentang 0–42; semakin tinggi skor, semakin sering pengalaman yang ditanyakan dilaporkan. "
+                f"Kategori skor santri: Depresi {categories['Depresi']}, Kecemasan {categories['Kecemasan']}, Stres {categories['Stres']}. "
+                "Batas kategori aplikasi — Depresi: Normal 0–9, Ringan 10–13, Sedang 14–20, Berat 21–27, Sangat Berat ≥28; "
+                "Kecemasan: Normal 0–7, Ringan 8–9, Sedang 10–14, Berat 15–19, Sangat Berat ≥20; "
+                "Stres: Normal 0–14, Ringan 15–18, Sedang 19–25, Berat 26–33, Sangat Berat ≥34."
+            ),
+        ),
+        (
+            "Grit-8 (Ketekunan)",
+            "Menggambarkan ketekunan, usaha untuk tetap menyelesaikan tugas, dan konsistensi minat saat menghadapi kesulitan atau kegiatan yang berulang. Tujuannya membantu memahami pola belajar dan kebutuhan pendampingan.",
+            (
+                "Skor adalah rata-rata pada rentang 1–5 setelah butir tertentu dibalik skornya; semakin tinggi, semakin kuat kecenderungan ketekunan yang dilaporkan. "
+                f"Kategori skor santri: {grit_category}. Aturan aplikasi: Rendah <2,5; Sedang 2,5–<3,5; Tinggi 3,5–<4,5; Sangat Tinggi ≥4,5."
+            ),
+        ),
+        (
+            "CR-25 (Resiliensi)",
+            "Menggambarkan kemampuan yang dirasakan untuk menyesuaikan diri, bangkit setelah kesulitan, mengelola emosi, mencari dukungan, dan tetap berusaha. Tujuannya mengenali kekuatan serta dukungan yang mungkin dibutuhkan santri.",
+            (
+                "Skor total berada pada rentang 0–100; semakin tinggi, semakin banyak kemampuan resiliensi yang disetujui dalam jawaban. "
+                f"Kategori skor santri: {resilience_category}. Aturan aplikasi: Rendah <50; Sedang 50–<65; Tinggi 65–<80; Sangat Tinggi ≥80."
+            ),
+        ),
+        (
+            "Tes memori kata (MV-10)",
+            "Melihat kemampuan mengingat kembali kata-kata yang disajikan sebelumnya. Hasilnya merupakan gambaran singkat performa pada tugas tersebut.",
+            "Skor 0–10 adalah jumlah kata target yang berhasil diingat; skor lebih tinggi berarti lebih banyak kata target yang diingat pada tes ini.",
+        ),
+        (
+            "Tes arti kosakata Arab",
+            "Melihat kemampuan mengingat arti kosakata Arab yang ditanyakan.",
+            "Skor 0–8 adalah jumlah arti yang cocok dengan kunci jawaban. Ini merupakan tugas eksploratif, bukan ukuran tunggal kemampuan bahasa atau hafalan.",
+        ),
+        (
+            "Tes urutan potongan ayat",
+            "Melihat kemampuan mengingat susunan potongan ayat yang telah dipelajari.",
+            "Skor 0 atau 1 menunjukkan apakah urutan yang dipilih sesuai kunci. Ini merupakan tugas eksploratif.",
+        ),
+        (
+            "Tes urutan warna dan bunyi",
+            "Melihat kemampuan mengingat urutan rangsangan visual (warna) dan bunyi yang disajikan.",
+            "Skor adalah jumlah posisi yang tepat (warna 0–5; bunyi 0–4). Skor lebih tinggi berarti lebih banyak posisi yang cocok pada tugas tersebut; hasilnya eksploratif.",
+        ),
+        (
+            "RB-5 (Respons perilaku)",
+            "Mengidentifikasi jawaban pada lima pertanyaan perilaku sensitif sebagai bahan klarifikasi dan percakapan pendampingan yang aman.",
+            "Skor 0–5 adalah jumlah jawaban “Pernah”. Skor lebih tinggi berarti lebih banyak butir yang perlu diklarifikasi, bukan tingkat keparahan, diagnosis, atau dasar hukuman/keputusan otomatis. Tinjau jawaban per butir secara bijak dan rahasia.",
+        ),
+    ]
+
+
+def _style_report_table(table, column_widths, has_header=True, label_column=False):
+    table.style = "Table Grid"
+    table.alignment = WD_TABLE_ALIGNMENT.LEFT
+    table.autofit = False
+
+    layout = table._tbl.tblPr.first_child_found_in("w:tblLayout")
+    if layout is None:
+        layout = OxmlElement("w:tblLayout")
+        table._tbl.tblPr.append(layout)
+    layout.set(qn("w:type"), "fixed")
+
+    borders = table._tbl.tblPr.first_child_found_in("w:tblBorders")
+    if borders is None:
+        borders = OxmlElement("w:tblBorders")
+        table._tbl.tblPr.append(borders)
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        border = borders.find(qn(f"w:{edge}"))
+        if border is None:
+            border = OxmlElement(f"w:{edge}")
+            borders.append(border)
+        if edge in ("top", "bottom"):
+            border.set(qn("w:val"), "single")
+            border.set(qn("w:sz"), "8")
+            border.set(qn("w:color"), REPORT_BLUE)
+        elif edge == "insideH":
+            border.set(qn("w:val"), "single")
+            border.set(qn("w:sz"), "4")
+            border.set(qn("w:color"), REPORT_RULE_BLUE)
+        else:
+            border.set(qn("w:val"), "nil")
+
+    for column, width in zip(table.columns, column_widths):
+        column.width = Inches(width)
+
+    for row_index, row in enumerate(table.rows):
+        row_properties = row._tr.get_or_add_trPr()
+        if has_header and row_index == 0:
+            repeat_header = OxmlElement("w:tblHeader")
+            repeat_header.set(qn("w:val"), "true")
+            row_properties.append(repeat_header)
+        row_properties.append(OxmlElement("w:cantSplit"))
+
+        for cell_index, cell in enumerate(row.cells):
+            cell.width = Inches(column_widths[cell_index])
+            cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+            cell_properties = cell._tc.get_or_add_tcPr()
+            margins = cell_properties.first_child_found_in("w:tcMar")
+            if margins is None:
+                margins = OxmlElement("w:tcMar")
+                cell_properties.append(margins)
+            for side, value in (("top", 70), ("start", 90), ("bottom", 70), ("end", 90)):
+                margin = margins.find(qn(f"w:{side}"))
+                if margin is None:
+                    margin = OxmlElement(f"w:{side}")
+                    margins.append(margin)
+                margin.set(qn("w:w"), str(value))
+                margin.set(qn("w:type"), "dxa")
+
+            for paragraph in cell.paragraphs:
+                paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                paragraph.paragraph_format.space_before = Pt(0)
+                paragraph.paragraph_format.space_after = Pt(0)
+                paragraph.paragraph_format.line_spacing = 1.0
+                for run in paragraph.runs:
+                    run.font.name = "Arial"
+                    run.font.size = Pt(9)
+                    if has_header and row_index == 0:
+                        run.bold = True
+                        run.font.color.rgb = RGBColor.from_string(REPORT_BLUE)
+                    elif label_column and cell_index == 0:
+                        run.bold = True
+                        run.font.color.rgb = RGBColor.from_string(REPORT_BLUE)
+
+            if has_header and row_index == 0:
+                shading = OxmlElement("w:shd")
+                shading.set(qn("w:fill"), REPORT_LIGHT_BLUE)
+                cell_properties.append(shading)
+
+
+def _style_report_document(document):
+    section = document.sections[0]
+    section.page_width = Mm(210)
+    section.page_height = Mm(297)
+    section.top_margin = Inches(0.75)
+    section.bottom_margin = Inches(0.5)
+    section.left_margin = Inches(0.75)
+    section.right_margin = Inches(0.5)
+
+    normal = document.styles["Normal"]
+    normal.font.name = "Arial"
+    normal.font.size = Pt(10)
+    normal.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    normal.paragraph_format.space_after = Pt(5)
+    normal.paragraph_format.line_spacing = 1.08
+
+    for style_name, size, before, after in (
+        ("Heading 1", 12, 12, 4),
+        ("Heading 2", 10.5, 8, 3),
+    ):
+        style = document.styles[style_name]
+        style.font.name = "Arial"
+        style.font.size = Pt(size)
+        style.font.bold = True
+        style.font.color.rgb = RGBColor.from_string(REPORT_BLUE)
+        style.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        style.paragraph_format.space_before = Pt(before)
+        style.paragraph_format.space_after = Pt(after)
+        style.paragraph_format.keep_with_next = True
+
+    title_style = document.styles["Title"]
+    title_style.font.name = "Arial"
+    title_style.font.size = Pt(19)
+    title_style.font.bold = False
+    title_style.font.color.rgb = RGBColor.from_string("1F3B62")
+    title_style.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    title_style.paragraph_format.space_after = Pt(8)
+
+
 def _add_questionnaire_responses(document, row):
     document.add_heading("Jawaban per Butir Kuesioner dan Tes Memori", level=1)
     document.add_paragraph(
@@ -264,6 +469,7 @@ def _add_questionnaire_responses(document, row):
             cells = table.add_row().cells
             cells[0].text = question
             cells[1].text = _choice_response(row, key, options)
+        _style_report_table(table, [5.1, 1.9])
 
     memory_rows = [
         ("Tes memori kata (MV-10)", _saved_response(row, "memori_jawaban")),
@@ -287,19 +493,27 @@ def _add_questionnaire_responses(document, row):
         cells = memory_table.add_row().cells
         cells[0].text = prompt
         cells[1].text = answer
+    _style_report_table(memory_table, [5.1, 1.9])
 
 
 def build_individual_docx(row, ai_text=""):
     document = Document()
-    styles = document.styles
-    styles["Normal"].font.name = "Arial"
-    styles["Normal"].font.size = Pt(10)
+    _style_report_document(document)
 
     kind = get_col(row, ["Jenis_Santri", "jenis_santri"], "santri_baru")
     is_current = kind == "santri_aktif"
     title = "LAPORAN ASESMEN SANTRI AKTIF" if is_current else "LAPORAN ASESMEN SANTRI BARU"
-    heading = document.add_heading(title, level=0)
-    heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    heading = document.add_paragraph(style="Title")
+    heading.add_run(title)
+    heading.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    title_border = OxmlElement("w:pBdr")
+    title_rule = OxmlElement("w:bottom")
+    title_rule.set(qn("w:val"), "single")
+    title_rule.set(qn("w:sz"), "6")
+    title_rule.set(qn("w:space"), "5")
+    title_rule.set(qn("w:color"), REPORT_BLUE)
+    title_border.append(title_rule)
+    heading._p.get_or_add_pPr().append(title_border)
     document.add_paragraph("Target program tahfidz: 30 juz dalam waktu kurang dari 3 tahun")
 
     name = get_col(row, ["nama", "nama_lengkap", "username"], "-")
@@ -321,6 +535,7 @@ def build_individual_docx(row, ai_text=""):
         cells = identity.add_row().cells
         cells[0].text = label
         cells[1].text = str(value)
+    _style_report_table(identity, [1.75, 5.25], has_header=False, label_column=True)
 
     if not is_current:
         readiness = get_col(row, ["Skor_Kesiapan_30Juz"], 0.0)
@@ -339,28 +554,37 @@ def build_individual_docx(row, ai_text=""):
         )
 
     document.add_heading("Ringkasan Hasil Tes", level=1)
-    score_rows = [
-        ("DASS-21 Depresi", get_col(row, ["DASS_Depresi"], 0.0), "0-42"),
-        ("DASS-21 Kecemasan", get_col(row, ["DASS_Anxiety"], 0.0), "0-42"),
-        ("DASS-21 Stres", get_col(row, ["DASS_Stress"], 0.0), "0-42"),
-        ("Grit-8", get_col(row, ["Grit_Score"], 0.0), "1-5"),
-        ("Resiliensi (CR-25)", get_col(row, ["CDRISC_Score"], 0.0), "0-100"),
-        ("Tes memori kata", get_col(row, ["Memori_Score"], 0.0), "0-10 kata"),
-        ("Arti kosakata Arab (eksploratif)", get_col(row, ["Memori_Arab_Score"], 0), "0-8 arti"),
-        ("Urutan potongan Al-Baqarah (eksploratif)", get_col(row, ["Memori_Ayat_Score"], 0), "0-1 benar"),
-        ("Urutan warna benda (eksploratif)", get_col(row, ["Memori_Warna_Score"], 0), "0-5 posisi"),
-        ("Urutan bunyi (eksploratif)", get_col(row, ["Memori_Suara_Score"], 0), "0-4 posisi"),
-        ("Indikator respons perilaku (RB-5)", get_col(row, ["RB_Score"], 0.0), "0-5 respons")
-    ]
-    scores = document.add_table(rows=1, cols=3)
-    scores.style = "Light Shading Accent 1"
-    for cell, label in zip(scores.rows[0].cells, ["Dimensi", "Skor", "Rentang"]):
+    score_rows = _score_rows(row)
+    scores = document.add_table(rows=1, cols=4)
+    for cell, label in zip(scores.rows[0].cells, ["Dimensi", "Skor", "Rentang", "Kategori"]):
         cell.text = label
-    for label, value, scale in score_rows:
+    for label, value, scale, category in score_rows:
         cells = scores.add_row().cells
         cells[0].text = label
         cells[1].text = f"{value:.2f}" if isinstance(value, float) else str(value)
         cells[2].text = scale
+        cells[3].text = category
+    _style_report_table(scores, [2.4, 0.9, 1.0, 2.7])
+
+    document.add_heading("Maksud Tes dan Panduan Membaca Skor", level=1)
+    document.add_paragraph(
+        "Instrumen psikologis di aplikasi menggunakan pertanyaan yang disesuaikan untuk konteks peserta. "
+        "Kategori berikut mengikuti aturan pengolahan aplikasi, bukan norma diagnosis. Baca hasil bersama "
+        "jawaban per butir, kondisi peserta, wawancara, dan observasi."
+    )
+    guidance_table = document.add_table(rows=1, cols=3)
+    guidance_table.style = "Light Shading Accent 1"
+    for cell, label in zip(
+        guidance_table.rows[0].cells,
+        ["Jenis tes", "Maksud dan tujuan", "Cara membaca skor santri"]
+    ):
+        cell.text = label
+    for name, purpose, interpretation in _assessment_guidance(row):
+        cells = guidance_table.add_row().cells
+        cells[0].text = name
+        cells[1].text = purpose
+        cells[2].text = interpretation
+    _style_report_table(guidance_table, [1.45, 2.35, 3.2])
 
     document.add_heading("Visualisasi Hasil Asesmen", level=1)
     document.add_paragraph(
@@ -479,21 +703,14 @@ def show_individual_report(df_responses):
         st.plotly_chart(plot_dass_bar(row_data), use_container_width=True)
     st.markdown("#### Rincian Hasil Tes")
     st.dataframe(pd.DataFrame([
-        {"Tes": label, "Skor": value, "Rentang": scale}
-        for label, value, scale in [
-            ("DASS-21 Depresi", get_col(row_data, ["DASS_Depresi"], 0.0), "0-42"),
-            ("DASS-21 Kecemasan", get_col(row_data, ["DASS_Anxiety"], 0.0), "0-42"),
-            ("DASS-21 Stres", get_col(row_data, ["DASS_Stress"], 0.0), "0-42"),
-            ("Grit-8", get_col(row_data, ["Grit_Score"], 0.0), "1-5"),
-            ("Resiliensi (CR-25)", get_col(row_data, ["CDRISC_Score"], 0.0), "0-100"),
-            ("Tes memori kata", get_col(row_data, ["Memori_Score"], 0.0), "0-10 kata"),
-            ("Arti kosakata Arab (eksploratif)", get_col(row_data, ["Memori_Arab_Score"], 0), "0-8 arti"),
-            ("Urutan potongan Al-Baqarah (eksploratif)", get_col(row_data, ["Memori_Ayat_Score"], 0), "0-1 benar"),
-            ("Urutan warna benda (eksploratif)", get_col(row_data, ["Memori_Warna_Score"], 0), "0-5 posisi"),
-            ("Urutan bunyi (eksploratif)", get_col(row_data, ["Memori_Suara_Score"], 0), "0-4 posisi"),
-            ("RB-5", get_col(row_data, ["RB_Score"], 0.0), "0-5 respons")
-        ]
+        {"Tes": label, "Skor": value, "Rentang": scale, "Kategori": category}
+        for label, value, scale, category in _score_rows(row_data)
     ]), hide_index=True, use_container_width=True)
+    with st.expander("Maksud tes dan panduan membaca skor"):
+        for name, purpose, interpretation in _assessment_guidance(row_data):
+            st.markdown(f"**{name}**")
+            st.write(purpose)
+            st.caption(interpretation)
 
     if selected_type == "santri_aktif":
         st.markdown("#### Progres dan Refleksi Santri")
