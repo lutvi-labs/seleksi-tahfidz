@@ -47,6 +47,13 @@ Sistem informasi berbasis web untuk asesmen calon dan santri aktif tahfidz Al-Qu
 5. Buat folder `.streamlit` dan file `secrets.toml` berisi kredensial Supabase & Gemini.
 6. Jalankan aplikasi: `streamlit run app.py`
 
+### Menyiapkan Survei Anonim
+Sebelum survei stres dan kenyamanan digunakan, jalankan SQL pada
+`supabase/migrations/20261210103000_create_stress_comfort_surveys.sql` melalui Supabase SQL Editor.
+Survei dapat dibuka dari halaman login peserta tanpa login. Respons disimpan terpisah dari
+asesmen dan tidak menyertakan user ID atau username; kelas, lama tinggal, dan jawaban bebas
+tetap dapat membuat pengisi dikenali.
+
 ## 🔒 Lisensi & Hak Cipta
 
 Project ini dilindungi di bawah lisensi **Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0)**.

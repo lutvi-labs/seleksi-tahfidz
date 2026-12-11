@@ -73,6 +73,11 @@ def save_survey_response(user_id, username, response_dict):
         print(f"Error save_survey_response: {e}")
         return False
 
+def save_stress_comfort_response(response_dict):
+    supabase = init_supabase()
+    supabase.table('stress_comfort_surveys').insert({"data": response_dict}).execute()
+    return True
+
 def check_user_already_submitted(user_id):
     try:
         supabase = init_supabase()

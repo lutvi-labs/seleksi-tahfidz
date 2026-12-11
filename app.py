@@ -42,6 +42,7 @@ from modules.db_supabase import (
     check_user_already_submitted, 
     save_survey_response
 )
+from modules.stress_comfort_survey import render_stress_comfort_survey
 
 # --- KONFIGURASI HALAMAN ---
 st.set_page_config(
@@ -188,6 +189,12 @@ def show_login_peserta():
                         st.success("Alhamdulillah! Akun berhasil dibuat. Silakan login. Setelah masuk, pilih jenis tes: santri baru atau santri yang sudah belajar di pondok.")
                     else:
                         st.error("Afwan, username ini sudah dipakai teman yang lain. Coba ganti yang lain ya.")
+
+    st.markdown("---")
+    st.info("Survei Tingkat Stres dan Kenyamanan Santriwati dapat diisi tanpa membuat akun atau login.")
+    if st.button("Buka Survei Anonim", type="secondary", key="open_stress_comfort_survey"):
+        st.query_params["page"] = "stress-survey"
+        st.rerun()
 
 # --- FUNGSI HALAMAN SURVEI (RAMAH ANAK & ISLAMI) ---
 def show_survey():
@@ -884,7 +891,9 @@ def main():
     query_params = st.query_params
     page = query_params.get("page", [""])[0] if isinstance(query_params.get("page", ""), list) else query_params.get("page", "")
 
-    if page == "survey":
+    if page == "stress-survey":
+        render_stress_comfort_survey()
+    elif page == "survey":
         show_survey()
     else:
         if st.session_state.admin_logged_in:
@@ -910,6 +919,12 @@ def main():
                                 st.rerun()
                             else: st.error("Password Admin salah!")
                         else: st.error("Username ini bukan akun Admin!")
+
+            st.markdown("---")
+            st.info("Survei Tingkat Stres dan Kenyamanan Santriwati tersedia tanpa login.")
+            if st.button("Isi Survei Anonim", key="open_stress_survey_from_home"):
+                st.query_params["page"] = "stress-survey"
+                st.rerun()
 
 if __name__ == "__main__":
     main()
