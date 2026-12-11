@@ -1,5 +1,9 @@
 import unittest
+from unittest.mock import MagicMock, patch
 
+from postgrest.types import ReturnMethod
+
+from modules.db_supabase import save_stress_comfort_response
 from modules.stress_comfort_survey import (
     NO_FRIEND_EXPERIENCE,
     unanswered_required_choices,
@@ -28,6 +32,20 @@ class StressComfortSurveyTests(unittest.TestCase):
                 "frekuensi": "Sering",
             }),
             ["kenyamanan"],
+        )
+
+    @patch("modules.db_supabase.init_supabase")
+    def test_anonymous_insert_does_not_request_select_representation(self, init_supabase):
+        client = MagicMock()
+        init_supabase.return_value = client
+        response = {"survey_type": "stress_comfort_al_buruj", "kelas": "7"}
+
+        self.assertTrue(save_stress_comfort_response(response))
+
+        client.table.assert_called_once_with("stress_comfort_surveys")
+        client.table.return_value.insert.assert_called_once_with(
+            {"data": response},
+            returning=ReturnMethod.minimal,
         )
 
 

@@ -1,6 +1,7 @@
 import hashlib
 import streamlit as st
 from supabase import create_client
+from postgrest.types import ReturnMethod
 
 def init_supabase():
     url = st.secrets["SUPABASE_URL"]
@@ -75,7 +76,10 @@ def save_survey_response(user_id, username, response_dict):
 
 def save_stress_comfort_response(response_dict):
     supabase = init_supabase()
-    supabase.table('stress_comfort_surveys').insert({"data": response_dict}).execute()
+    supabase.table('stress_comfort_surveys').insert(
+        {"data": response_dict},
+        returning=ReturnMethod.minimal,
+    ).execute()
     return True
 
 def check_user_already_submitted(user_id):
