@@ -123,20 +123,7 @@ def render_stress_comfort_survey():
             "Bagaimana perasaanmu terhadap peraturan pondok?",
             ["Pilih jawaban", "Sangat nyaman", "Nyaman", "Cukup nyaman", "Kurang nyaman", "Sangat tidak nyaman"],
         )
-        peraturan_sulit = st.multiselect(
-            "Peraturan apa yang paling sulit kamu jalani?",
-            [
-                "Ketentuan tidur dan bangun",
-                "Ketentuan waktu luang",
-                "Kebersihan dan piket",
-                "Perizinan",
-                "Komunikasi dengan keluarga",
-                "Penggunaan barang pribadi",
-                "Ketentuan belajar dan tahfidz",
-                "Lainnya",
-            ],
-        )
-        peraturan_sulit_lainnya = st.text_input("Jika memilih Lainnya, jelaskan peraturan tersebut")
+        peraturan_sulit = st.text_area("Peraturan apa yang paling sulit kamu jalani?")
         perasaan_teguran = st.selectbox(
             "Bagaimana perasaanmu ketika mendapat teguran atau konsekuensi dari ustadzah?",
             [
@@ -281,8 +268,7 @@ def render_stress_comfort_survey():
             "kesulitan_belajar": kesulitan_belajar,
             "kesulitan_belajar_lainnya": kesulitan_belajar_lainnya.strip(),
             "perasaan_peraturan": perasaan_peraturan,
-            "peraturan_sulit": peraturan_sulit,
-            "peraturan_sulit_lainnya": peraturan_sulit_lainnya.strip(),
+            "peraturan_sulit": peraturan_sulit.strip(),
             "perasaan_saat_ditegur": perasaan_teguran,
             "kondisi_pertemanan": kondisi_pertemanan,
             "pengalaman_pertemanan": pengalaman_teman,

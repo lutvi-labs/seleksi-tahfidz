@@ -54,6 +54,11 @@ Survei dapat dibuka dari halaman login peserta tanpa login. Respons disimpan ter
 asesmen dan tidak menyertakan user ID atau username; kelas, lama tinggal, dan jawaban bebas
 tetap dapat membuat pengisi dikenali.
 
+Untuk melihat hasil dari panel admin, tambahkan `SUPABASE_SERVICE_ROLE_KEY` ke Streamlit
+Secrets/server secrets. Kunci ini hanya digunakan di server untuk membaca respons; jangan
+letakkan di frontend atau commit ke repository. Dashboard menampilkan distribusi jawaban
+pilihan dan jawaban uraian secara agregat/rahasia, bukan diagnosis.
+
 ## 🔒 Lisensi & Hak Cipta
 
 Project ini dilindungi di bawah lisensi **Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0)**.

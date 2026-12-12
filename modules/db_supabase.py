@@ -82,6 +82,36 @@ def save_stress_comfort_response(response_dict):
     ).execute()
     return True
 
+def get_stress_comfort_responses():
+    if "SUPABASE_SERVICE_ROLE_KEY" not in st.secrets:
+        raise RuntimeError(
+            "SUPABASE_SERVICE_ROLE_KEY is required to read anonymous survey responses."
+        )
+
+    supabase = create_client(
+        st.secrets["SUPABASE_URL"],
+        st.secrets["SUPABASE_SERVICE_ROLE_KEY"],
+    )
+    responses = []
+    start = 0
+    page_size = 500
+
+    while True:
+        res = (
+            supabase.table('stress_comfort_surveys')
+            .select('submitted_at, data')
+            .order('submitted_at', desc=True)
+            .range(start, start + page_size - 1)
+            .execute()
+        )
+        data = _extract_data(res)
+        if not isinstance(data, list):
+            raise RuntimeError("Supabase returned an invalid survey response list.")
+        responses.extend(data)
+        if len(data) < page_size:
+            return responses
+        start += page_size
+
 def check_user_already_submitted(user_id):
     try:
         supabase = init_supabase()

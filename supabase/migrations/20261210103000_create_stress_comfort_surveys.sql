@@ -8,6 +8,7 @@ alter table public.stress_comfort_surveys enable row level security;
 
 revoke all on table public.stress_comfort_surveys from anon, authenticated;
 grant insert on table public.stress_comfort_surveys to anon, authenticated;
+grant select on table public.stress_comfort_surveys to service_role;
 
 drop policy if exists "Allow anonymous stress survey submissions"
     on public.stress_comfort_surveys;

@@ -43,6 +43,7 @@ from modules.db_supabase import (
     save_survey_response
 )
 from modules.stress_comfort_survey import render_stress_comfort_survey
+from modules.stress_comfort_dashboard import show_stress_comfort_dashboard
 
 # --- KONFIGURASI HALAMAN ---
 st.set_page_config(
@@ -655,6 +656,7 @@ def show_dashboard():
                 "📈 Analisis JASP",
                 "🤖 AI Report Angkatan",
                 "👥 Data User",
+                "📊 Survei Stres & Kenyamanan",
                 "📂 Database",
                 "⚙️ Simulasi & Upload"
             ],
@@ -680,6 +682,10 @@ def show_dashboard():
         unsafe_allow_html=True
     )
     st.markdown("---")
+
+    if menu == "📊 Survei Stres & Kenyamanan":
+        show_stress_comfort_dashboard()
+        return
 
     responses = get_all_responses()
     users = get_all_users()
