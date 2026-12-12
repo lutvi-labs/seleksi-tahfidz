@@ -57,7 +57,9 @@ tetap dapat membuat pengisi dikenali.
 Untuk melihat hasil dari panel admin, tambahkan `SUPABASE_SERVICE_ROLE_KEY` ke Streamlit
 Secrets/server secrets. Kunci ini hanya digunakan di server untuk membaca respons; jangan
 letakkan di frontend atau commit ke repository. Dashboard menampilkan distribusi jawaban
-pilihan dan jawaban uraian secara agregat/rahasia, bukan diagnosis.
+pilihan dan jawaban uraian secara agregat/rahasia, bukan diagnosis. Tombol Generate Analisis
+membuat ringkasan deskriptif lokal beserta unduhan DOCX dan PDF; jawaban uraian individual
+tidak disertakan dalam berkas.
 
 ## 🔒 Lisensi & Hak Cipta
 

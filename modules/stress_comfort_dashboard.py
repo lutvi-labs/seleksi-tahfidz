@@ -1,9 +1,12 @@
+from datetime import datetime
+
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 from postgrest.exceptions import APIError
 
 from modules.db_supabase import get_stress_comfort_responses
+from modules.stress_comfort_reports import build_docx_report, build_pdf_report
 
 
 SURVEY_SECTIONS = {
@@ -75,6 +78,29 @@ OPEN_RESPONSE_FIELDS = [
     ("masukan_untuk_pengasuh", "Masukan untuk pengasuh"),
 ]
 
+SUMMARY_INDICATORS = [
+    (
+        "Sering merasa stres",
+        "frekuensi_stres",
+        ("Sering", "Sangat sering"),
+    ),
+    (
+        "Terbebani oleh tahfidz",
+        "perasaan_tahfidz",
+        ("Terbebani", "Sangat tertekan"),
+    ),
+    (
+        "Pertemanan cukup/sangat memengaruhi kenyamanan",
+        "dampak_masalah_pertemanan",
+        ("Cukup berpengaruh", "Sangat berpengaruh"),
+    ),
+    (
+        "Merasa takut/tertekan atau dipermalukan saat ditegur",
+        "perasaan_saat_ditegur",
+        ("Merasa takut atau tertekan", "Merasa dipermalukan atau tidak dipahami"),
+    ),
+]
+
 
 def build_survey_dataframe(responses):
     rows = [
@@ -120,6 +146,58 @@ def format_open_answer(value):
     return str(value).strip()
 
 
+def build_local_analysis(dataframe):
+    total_responses = len(dataframe)
+    indicators = []
+    for label, field, answers in SUMMARY_INDICATORS:
+        count, percentage = selected_answer_stats(dataframe, field, answers)
+        indicators.append({
+            "label": label,
+            "answers": ", ".join(answers),
+            "count": count,
+            "percentage": percentage,
+        })
+
+    sections = []
+    for section, questions in SURVEY_SECTIONS.items():
+        if section in {"Ringkasan", "Jawaban terbuka"}:
+            continue
+        report_questions = []
+        for field, title, multiple in questions:
+            counts = response_distribution(dataframe, field, multiple)
+            if counts.empty:
+                continue
+            report_questions.append({
+                "title": title,
+                "answers": [
+                    {
+                        "answer": str(row["Jawaban"]),
+                        "count": int(row["Jumlah"]),
+                        "percentage": float(row["Persentase"]),
+                    }
+                    for row in counts.to_dict("records")
+                ],
+            })
+        if report_questions:
+            sections.append({"title": section, "questions": report_questions})
+
+    return {
+        "generated_at": datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z"),
+        "total_responses": total_responses,
+        "indicators": indicators,
+        "sections": sections,
+        "method_note": (
+            "Analisis deskriptif lokal dibuat dari pilihan jawaban yang tersimpan. "
+            "Tidak ada data yang dikirim ke layanan AI eksternal."
+        ),
+        "privacy_note": (
+            "Jawaban uraian individual tidak disertakan dalam berkas laporan. "
+            "Persentase dihitung dari seluruh respons; pada pertanyaan multi-pilihan, "
+            "jumlah persentase dapat melebihi 100%. Hasil ini bukan diagnosis."
+        ),
+    }
+
+
 def _render_distribution(dataframe, field, title, multiple=False):
     counts = response_distribution(dataframe, field, multiple)
     st.markdown(f"#### {title}")
@@ -146,30 +224,8 @@ def _render_distribution(dataframe, field, title, multiple=False):
 
 def _render_summary(dataframe):
     total = len(dataframe)
-    summaries = [
-        (
-            "Sering merasa stres",
-            "frekuensi_stres",
-            {"Sering", "Sangat sering"},
-        ),
-        (
-            "Terbebani oleh tahfidz",
-            "perasaan_tahfidz",
-            {"Terbebani", "Sangat tertekan"},
-        ),
-        (
-            "Pertemanan cukup/sangat memengaruhi kenyamanan",
-            "dampak_masalah_pertemanan",
-            {"Cukup berpengaruh", "Sangat berpengaruh"},
-        ),
-        (
-            "Merasa takut/tertekan atau dipermalukan saat ditegur",
-            "perasaan_saat_ditegur",
-            {"Merasa takut atau tertekan", "Merasa dipermalukan atau tidak dipahami"},
-        ),
-    ]
-    columns = st.columns(len(summaries))
-    for column, (label, field, answers) in zip(columns, summaries):
+    columns = st.columns(len(SUMMARY_INDICATORS))
+    for column, (label, field, answers) in zip(columns, SUMMARY_INDICATORS):
         count, percentage = selected_answer_stats(dataframe, field, answers)
         column.metric(label, f"{count} ({percentage}%)")
 
@@ -187,6 +243,71 @@ def _render_summary(dataframe):
     for index, (field, title, multiple) in enumerate(summary_fields):
         with columns[index % 2]:
             _render_distribution(dataframe, field, title, multiple)
+
+
+def _render_generated_analysis(report):
+    st.markdown("### Analisis Lokal Keseluruhan")
+    st.caption(report["method_note"])
+    st.write(f"Jumlah respons yang dianalisis: **{report['total_responses']}**")
+    st.write(f"Waktu dibuat: {report['generated_at']}")
+
+    st.markdown("#### Ringkasan indikator")
+    st.dataframe(
+        pd.DataFrame([
+            {
+                "Indikator": item["label"],
+                "Pilihan dihitung": item["answers"],
+                "Jumlah": f"{item['count']} dari {report['total_responses']}",
+                "Persentase": f"{item['percentage']:.1f}%",
+            }
+            for item in report["indicators"]
+        ]),
+        use_container_width=True,
+        hide_index=True,
+    )
+
+    for section in report["sections"]:
+        with st.expander(section["title"]):
+            for question in section["questions"]:
+                st.markdown(f"**{question['title']}**")
+                st.dataframe(
+                    pd.DataFrame([
+                        {
+                            "Jawaban": answer["answer"],
+                            "Jumlah": answer["count"],
+                            "Persentase": f"{answer['percentage']:.1f}%",
+                        }
+                        for answer in question["answers"]
+                    ]),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+    st.info(report["privacy_note"])
+    st.caption(
+        "Jawaban uraian tetap dapat ditinjau di bagian Jawaban Terbuka pada dashboard; "
+        "jaga kerahasiaannya."
+    )
+    docx_bytes = build_docx_report(report)
+    pdf_bytes = build_pdf_report(report)
+    filename_timestamp = report["generated_at"].replace(":", "").replace(" ", "_")
+    docx_column, pdf_column = st.columns(2)
+    with docx_column:
+        st.download_button(
+            "Unduh Analisis (DOCX)",
+            data=docx_bytes,
+            file_name=f"analisis_survei_stres_{filename_timestamp}.docx",
+            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            key="download_stress_survey_docx",
+        )
+    with pdf_column:
+        st.download_button(
+            "Unduh Analisis (PDF)",
+            data=pdf_bytes,
+            file_name=f"analisis_survei_stres_{filename_timestamp}.pdf",
+            mime="application/pdf",
+            key="download_stress_survey_pdf",
+        )
 
 
 def _render_selected_section(dataframe, section):
@@ -278,6 +399,19 @@ def show_stress_comfort_dashboard():
         "Survei tidak menyimpan user ID atau username. Namun, jawaban kelas dan narasi "
         "dapat mengidentifikasi pengisi; perlakukan hasil sebagai data rahasia."
     )
+
+    if st.button(
+        "Generate Analisis Lokal dan Laporan",
+        type="primary",
+        key="generate_stress_survey_report",
+    ):
+        st.session_state["stress_survey_local_report"] = build_local_analysis(dataframe)
+
+    report = st.session_state.get("stress_survey_local_report")
+    if report:
+        if report["total_responses"] != len(dataframe):
+            st.warning("Ada perubahan jumlah respons. Generate ulang laporan agar diperbarui.")
+        _render_generated_analysis(report)
 
     section = st.selectbox(
         "Pilih bagian analisis",

@@ -10,11 +10,13 @@ from modules.stress_comfort_survey import (
     validate_friend_experiences,
 )
 from modules.stress_comfort_dashboard import (
+    build_local_analysis,
     build_survey_dataframe,
     format_open_answer,
     response_distribution,
     selected_answer_stats,
 )
+from modules.stress_comfort_reports import build_docx_report, build_pdf_report
 
 
 class StressComfortSurveyTests(unittest.TestCase):
@@ -92,6 +94,30 @@ class StressComfortDashboardTests(unittest.TestCase):
             "Ketentuan tidur dan bangun, Perizinan",
         )
         self.assertEqual(format_open_answer("Aturan waktu luang"), "Aturan waktu luang")
+
+    def test_analysis_exports_create_docx_and_pdf_without_open_text(self):
+        dataframe = build_survey_dataframe([
+            {
+                "data": {
+                    "frekuensi_stres": "Sering",
+                    "perasaan_tahfidz": "Terbebani",
+                    "hal_paling_tidak_nyaman": "Nama rahasia yang tidak boleh masuk laporan",
+                }
+            },
+            {"data": {"frekuensi_stres": "Jarang"}},
+        ])
+
+        report = build_local_analysis(dataframe)
+        docx_content = build_docx_report(report)
+        pdf_content = build_pdf_report(report)
+
+        self.assertEqual(report["total_responses"], 2)
+        self.assertTrue(docx_content.startswith(b"PK"))
+        self.assertTrue(pdf_content.startswith(b"%PDF-"))
+        self.assertNotIn(
+            "Nama rahasia yang tidak boleh masuk laporan",
+            str(report),
+        )
 
 
 if __name__ == "__main__":
